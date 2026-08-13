@@ -58,17 +58,34 @@ type `2 + 2 = 4`. Nothing else happened. No solver, no search.
 #print two_plus_two
 
 /-
-`theorem` and `def` are the same command. Really.
-(The `set_option` just silences a style linter that would otherwise nag you
-to write `theorem` here — which rather proves the point.)
+`def` works on a proposition too. Proving and defining really are the same
+operation — both check that a term has a stated type.
+(The `set_option` silences a style linter that would otherwise nag you to
+write `theorem` here.)
 -/
 set_option linter.all false in
 def two_plus_two' : 2 + 2 = 4 := rfl
 
 /-
-The only difference: `theorem` marks the result irrelevant for compilation
-(proofs get erased), and Lean won't unfold it during evaluation. Same
-underlying mechanism.
+They are not fully interchangeable, though: `def` is the general command,
+and `theorem` is `def` restricted to propositions. Try it —
+
+    theorem five : Nat := 5
+    -- error: type of theorem `five` is not a proposition
+
+Why the distinction exists: **proof irrelevance**. Any two proofs of the
+same proposition are *definitionally* equal, not merely both valid —
+
+    theorem p2 : 2 + 2 = 4 := rfl
+    theorem p3 : 2 + 2 = 4 := by decide   -- a different proof term
+    example : p2 = p3 := rfl              -- ...yet accepted
+
+Lean does not look inside a proof. Only its existence carries information.
+That is emphatically *not* true of data: `4` and `2 + 2` are equal because
+they compute to the same value, not because Lean stopped caring.
+
+So `theorem` tells Lean "this is a certificate, not a computation", which
+lets it erase the body from compiled code and never unfold it.
 -/
 
 /-! ## 3. Implication is just a function -/
@@ -190,51 +207,166 @@ programs.
 
 Your feedback signal here is the yellow **"declaration uses `sorry`"**
 warning. When it disappears, you've proven it.
+
+### The one technique that makes this bearable
+
+Term mode makes you track two things in your head: what you are holding,
+and what you still owe. You do not have to. Write `_` wherever you are
+stuck, and Lean prints both:
+
+    theorem contrapositive : (P → Q) → (¬Q → ¬P) :=
+      fun f => fun g => fun h => _
+
+    don't know how to synthesize placeholder
+    context:
+    P Q : Prop
+    f : P → Q
+    g : ¬Q
+    h : P
+    ⊢ False
+
+Everything above the `⊢` is yours; the line below it is the debt. In VS Code
+the `_` gets a red squiggle and the same block appears in the InfoView.
+
+Use it after *every* step. Add a `fun`, look at the new goal, decide the
+next move. You can nest them too — writing `g _` will tell you exactly what
+`g` wants as its argument. This is the term-mode equivalent of watching the
+goal state in Chapter 7, and it turns most of these exercises from puzzles
+into bookkeeping.
 -/
+
+/-! ### Warm-ups
+
+Three rungs before the real exercises. Each needs exactly one move, and
+between them they cover everything the rest of the chapter is built from:
+taking a structure apart, putting one together, and applying a function. -/
+
+/-- **6.0a** — Take a pair apart. One `fun`, then reach into `h`.
+See `and_comm'` above for the accessor. -/
+theorem warmA : P ∧ Q → P :=
+  fun f => f.left
+
+/-- **6.0b** — Put a pair together. Two `fun`s, then `⟨_, _⟩`. -/
+theorem warmB : P → Q → P ∧ Q :=
+  fun h => fun g => ⟨h, g⟩
+
+/-- **6.0c** — Apply a proof to a proof. You will have `f : P → Q` and
+`hp : P`, and you owe a `Q`. This is function application, nothing more. -/
+theorem warmC : (P → Q) → P → Q :=
+  fun f => fun hp => f hp
+
+/-! ### Exercises proper
+
+`6.1` is exactly `6.0b` and `6.0c` combined: introduce three things, build
+a pair out of two of them, apply the third to it. -/
 
 /-- **6.1** — Currying, as a theorem of logic. -/
 theorem curry : (P ∧ Q → R) → (P → Q → R) :=
-  sorry
+  fun h => fun hp => fun hq => h ⟨hp, hq⟩
 
 /-- **6.2** — And uncurrying. -/
 theorem uncurry : (P → Q → R) → (P ∧ Q → R) :=
-  sorry
+  fun h => fun hpq => h hpq.left hpq.right
 
 /-- **6.3** — Distribute a function over a conjunction. -/
 theorem and_map : (P → Q) → (P ∧ R → Q ∧ R) :=
-  sorry
+  fun f => fun h => ⟨f h.left, h.right⟩
 
 /-- **6.4** — Case-analysis on the left of a disjunction. -/
 theorem or_map : (P → Q) → (P ∨ R → Q ∨ R) :=
-  sorry
+  fun f => fun h =>                   -- f: P → Q
+    match h with                      -- h: P v R
+    | Or.inl hp => Or.inl (f hp)      -- hp : P,  still owe Q ∨ R
+    | Or.inr hr => Or.inr hr          -- hr : R,  still owe Q ∨ R
 
 /-- **6.5** — Eliminating a disjunction into a common conclusion.
 This is "proof by cases", and it is a `match`. -/
 theorem or_elim : (P → R) → (Q → R) → (P ∨ Q → R) :=
-  sorry
+  fun pr => fun qr => fun pq =>
+    match pq with
+    | Or.inl p => pr p
+    | Or.inr q => qr q
 
 /-- **6.6** — Contraposition. Remember `¬X` unfolds to `X → False`. -/
 theorem contrapositive : (P → Q) → (¬Q → ¬P) :=
-  sorry
+  fun f => fun g => fun h => g (f h)
 
 /-- **6.7** — One half of De Morgan. (The other half needs classical logic —
 try it and see where you get stuck. That's a real and famous wall.) -/
 theorem demorgan : ¬P ∧ ¬Q → ¬(P ∨ Q) :=
-  sorry
+  -- f: ~P ^ ~Q
+  -- g: P v Q
+  fun f => fun pq =>
+    match pq with
+    | Or.inl p => f.left p
+    | Or.inr q => f.right q
 
 /-- **6.8** — From a contradiction, anything. Use `False.elim` or `absurd`. -/
 theorem explosion : P ∧ ¬P → Q :=
-  sorry
+  -- fun f => absurd f.left f.right
+  fun f => (f.right f.left).elim
 
 /-- **6.9** — A witness for an existential. -/
 theorem exists_cube : ∃ n : Nat, n * n * n = 27 :=
-  sorry
+  ⟨3, rfl⟩
 
-/-- **6.10** — Push a function under an existential. You'll need to
-destructure the incoming pair — `fun ⟨w, hw⟩ => ...` works. -/
+/-! ### Three rungs up to 6.10
+
+`6.10` is the hardest exercise in the chapter — it is the only one that
+introduces new *ideas* rather than recombining old ones. Three of them, at
+once: predicates that depend on a value, applying a `∀`, and choosing a
+witness. These rungs isolate them one at a time. -/
+
+/-- **6.9a** — Applying a `∀`.
+
+`h : ∀ n, p n → q n` is a **function that takes a number**. Feed it `5` and
+you get back an ordinary implication `p 5 → q 5`; feed *that* the proof you
+were given, and you have your answer. Two applications in a row, like
+`add 3 10` — except the first argument is a number and the second is a proof.
+
+No `fun` needed here at all: everything is already in scope. -/
+-- p q : Nat → Prop
+-- h : ∀ (n : Nat), p n → q n
+-- h5 : p 5
+-- ⊢ q 5
+theorem forall_apply (p q : Nat → Prop) (h : ∀ n, p n → q n) (h5 : p 5) : q 5 :=
+  h 5 h5
+
+/-- **6.9b** — Taking an `∃` apart, and putting one back.
+
+You can destructure directly in the binder — `fun ⟨w, hw⟩ => ...` — which
+gives you `w : Nat` (the number someone chose) and `hw` (their proof about
+it). Then build a new existential with the *same* witness.
+
+No `∀` involved. Just: unpack, discard half of what you found, repack. -/
+theorem exists_weaken (p q : Nat → Prop) : (∃ n, p n ∧ q n) → (∃ n, p n) :=
+  fun ⟨w, hw⟩ => ⟨w, hw.left⟩
+
+/-- **6.9c** — Both moves together, with a concrete function.
+
+Now the witness has to *change*: you receive a number that satisfies `p`,
+and must produce one that satisfies `p` after doubling. `h` is the only
+thing that can justify the new one — which is what forces your choice of
+witness. Look at what `h` concludes, and put that in the first slot. -/
+theorem exists_double (p q : Nat → Prop) (h : ∀ n, p n → q (n + n)) : (∃ n, p n) → (∃ m, q m) :=
+  fun ⟨w, hw⟩ => ⟨w + w, h w hw⟩
+
+/-- **6.10** — Exactly `6.9c`, with the doubling replaced by an arbitrary
+`f`, and a second predicate. If `6.9c` is solved, this is the same term with
+`w + w` replaced by `f w`.
+
+Destructure the incoming pair in the binder: `fun ⟨w, hw⟩ => ...` -/
 theorem exists_map (f : Nat → Nat) (p q : Nat → Prop)
     (h : ∀ n, p n → q (f n)) : (∃ n, p n) → (∃ m, q m) :=
-  sorry
+  -- after `fun ⟨w, hw⟩ =>` you will have:
+  --   h  : ∀ (n : Nat), p n → q (f n)
+  --   w  : Nat
+  --   hw : p w
+  --   ⊢ ∃ m, q m
+  fun ⟨w, hw⟩ => ⟨f w, h w hw⟩
+
+theorem exists_double_with_map (p q : Nat → Prop) (h : ∀ n, p n → q (n + n)) : (∃ n, p n) → (∃ m, q m) :=
+  exists_map (fun n => n + n) p q h
 
 /-! ## Playground
 

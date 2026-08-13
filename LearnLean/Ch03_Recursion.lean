@@ -154,15 +154,20 @@ def maximum? : List Nat → Option Nat
 /-- **3.4** — Zip two lists into pairs, stopping at the shorter one.
 You'll need to match on *both* arguments at once: `| h1 :: t1, h2 :: t2 => ...` -/
 def zip : List α → List β → List (α × β)
-  | _, _ => sorry
+  | _, [] => []
+  | [], _ => []
+  | h1 :: t1, h2 :: t2 => (h1, h2) :: zip t1 t2
 
 #guard zip [1, 2, 3] ["a", "b"] == [(1, "a"), (2, "b")]
+#guard zip [1, 2] ["a", "b", "c"] == [(1, "a"), (2, "b")]
 #guard zip ([] : List Nat) ["x"] == []
 
 /-- **3.5** — `take n xs` returns the first `n` elements.
 Which argument shrinks here? Match on both. -/
 def take : Nat → List α → List α
-  | _, _ => sorry
+  | 0, _ => []
+  | _, [] => []
+  | n, h :: t => h :: take (n - 1) t
 
 #guard take 2 [1, 2, 3, 4] == [1, 2]
 #guard take 0 [1, 2, 3] == []
@@ -170,7 +175,8 @@ def take : Nat → List α → List α
 
 /-- **3.6** — Insert `x` into an already-sorted list, keeping it sorted. -/
 def insert (x : Nat) : List Nat → List Nat
-  | _ => sorry
+  | [] => [x]
+  | h :: t => if h < x then h :: insert x t else x :: h :: t
 
 #guard insert 3 [1, 2, 4, 5] == [1, 2, 3, 4, 5]
 #guard insert 0 [1, 2] == [0, 1, 2]
@@ -178,7 +184,8 @@ def insert (x : Nat) : List Nat → List Nat
 
 /-- **3.7** — Insertion sort, built on `insert`. Two lines. -/
 def isort : List Nat → List Nat
-  | _ => sorry
+  | [] => []
+  | h :: t => insert h (isort t)
 
 #guard isort [3, 1, 4, 1, 5, 9, 2, 6] == [1, 1, 2, 3, 4, 5, 6, 9]
 #guard isort [] == []
@@ -186,7 +193,7 @@ def isort : List Nat → List Nat
 /-- **3.8** — Now express `map` as a `foldr`. No explicit recursion allowed —
 the body should be a single call to `foldr`. -/
 def mapViaFold (f : α → β) (xs : List α) : List β :=
-  sorry
+  foldr (fun h acc => f h :: acc) [] xs
 
 #guard mapViaFold (· + 1) [1, 2, 3] == [2, 3, 4]
 
@@ -202,7 +209,8 @@ time instead of quadratic. The trick: carry the answer-so-far downward
 instead of building it up on the way out.
 Fill in the helper; `reverseFast` is written for you. -/
 def revGo : List α → List α → List α
-  | _, _ => sorry
+  | [], acc => acc
+  | h :: t, acc => revGo t (h :: acc)
 
 def reverseFast (xs : List α) : List α := revGo xs []
 

@@ -61,6 +61,14 @@ structure Pair (α β : Type) where
 #eval (1, "one")
 #eval (1, "one").fst
 
+/-- You can also take a pair apart in a *pattern*, naming both halves at
+once. This works anywhere a pattern does — including nested inside a list
+pattern, which you'll want in Chapter 5. -/
+def describePair : Nat × String → String
+  | (n, s) => s!"{n} is called {s}"
+
+#eval describePair (1, "one")
+
 /-! ## 4. Type classes — the real subject
 
 A type class is a *promise* that a type supports some operations. -/
@@ -159,7 +167,7 @@ def sample : Tree Nat := .node (.node .leaf 1 .leaf) 2 (.node .leaf 3 .leaf)
 /-- **4.1** — The squared distance between two points.
 (Squared, so we avoid `sqrt` in the tests.) -/
 def Point.dist2 (a b : Point) : Float :=
-  sorry
+  (b.x - a.x) ^ 2 + (b.y - a.y) ^ 2
 
 #guard Point.dist2 ⟨0.0, 0.0⟩ ⟨3.0, 4.0⟩ == 25.0
 #guard Point.dist2 ⟨1.0, 1.0⟩ ⟨1.0, 1.0⟩ == 0.0
@@ -167,7 +175,7 @@ def Point.dist2 (a b : Point) : Float :=
 /-- **4.2** — Swap the two components of a `Pair`. Note how the type
 signature alone almost forces the implementation. -/
 def Pair.swap (p : Pair α β) : Pair β α :=
-  sorry
+  Pair.mk p.snd p.fst
 
 #guard (Pair.swap ⟨1, "a"⟩).fst == "a"
 #guard (Pair.swap ⟨1, "a"⟩).snd == 1
@@ -179,14 +187,19 @@ inductive Direction where
   deriving Repr, DecidableEq
 
 instance : Describable Direction where
-  describe := sorry
+  describe d :=
+    match d with
+    | .north => "heading north"
+    | .south => "heading south"
+    | .east => "heading east"
+    | .west => "heading west"
 
 #guard Describable.describe Direction.north == "heading north"
 #guard Describable.describe Direction.west == "heading west"
 
 /-- **4.4** — Give `Money` a `Sub` instance so `-` works between two `Money`s. -/
 instance : Sub Money where
-  sub := sorry
+  sub a b := Money.mk (a.cents - b.cents)
 
 #guard Money.mk 1000 - Money.mk 250 == Money.mk 750
 
@@ -194,7 +207,7 @@ instance : Sub Money where
 `compare : α → α → Ordering`, where `Ordering` is `.lt`, `.eq`, or `.gt`.
 Hint: `compare` already exists for `Int`. -/
 instance : Ord Money where
-  compare := sorry
+  compare a b := if a.cents < b.cents then Ordering.lt else if a.cents == b.cents then Ordering.eq else Ordering.gt
 
 #guard compare (Money.mk 100) (Money.mk 200) == Ordering.lt
 #guard compare (Money.mk 200) (Money.mk 200) == Ordering.eq
@@ -202,22 +215,32 @@ instance : Ord Money where
 
 /-- **4.6** — A polymorphic `Describable` instance: *any* list of describable
 things is itself describable. Produce a comma-joined description.
-Hint: `String.intercalate ", " listOfStrings`, and `xs.map f`. -/
+
+Two steps. You start with `xs : List α` and need a single `String`:
+  * `xs.map f` turns a `List α` into a `List β`, for any `f : α → β`.
+    Pick the `f` that turns one describable thing into its description.
+  * `String.intercalate : String → List String → String` joins them.
+    `String.intercalate ", " ["a", "b"]` is `"a, b"`.
+
+Note the instance field takes the list as an argument, so you'll write
+`describe xs := ...`, not `describe := ...`. -/
 instance [Describable α] : Describable (List α) where
-  describe := sorry
+  describe xs := String.intercalate ", "  (xs.map Describable.describe)
 
 #guard Describable.describe [true, false] == "the truth, a lie"
 
 /-- **4.7** — Sum the values in a `Tree Nat`. (A `leaf` contributes 0.) -/
 def Tree.sum : Tree Nat → Nat
-  | _ => sorry
+  | .leaf => 0
+  | .node l v r => sum l + v + sum r
 
 #guard Tree.sum sample == 6
 #guard Tree.sum (.leaf : Tree Nat) == 0
 
 /-- **4.8** — In-order traversal of a tree into a list. -/
 def Tree.toList : Tree α → List α
-  | _ => sorry
+  | .leaf => []
+  | .node l v r => toList l ++ [v] ++ toList r
 
 #guard Tree.toList sample == [1, 2, 3]
 #guard Tree.toList (.leaf : Tree Nat) == []

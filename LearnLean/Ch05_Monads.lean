@@ -7,6 +7,12 @@ you write a program that can fail, or read a file, or count things?
 You *return* the effect instead of performing it. `Option` says "might be
 missing". `Except` says "might fail, with a reason". `IO` says "talks to the
 world". And they all share one interface, which is where `do` comes in.
+
+A word you will see in this chapter: **monad**. Don't worry about it yet.
+Section 6 gives the actual definition, and it turns out to be two functions
+and nothing else. Until then, read "monad" as a label for *the thing that
+decides what `←` means for a given type*. That is genuinely all you need
+in sections 1 to 5.
 -/
 
 namespace Ch05
@@ -58,13 +64,45 @@ The plain `let x := e` (no arrow) is still ordinary binding, no effect.
 
 inductive DivError where
   | divByZero
-  | negativeInput (n : Int)
+  | notDivisible (a b : Int)
   deriving Repr
 
 /-
-Aside, and a nice callback to Chapter 4: core Lean gives `Except` no `BEq`
-instance, so `#guard` on an `Except` won't compile. We just... add one.
-Nothing in the standard library needs to know or be recompiled.
+### A detour: what `==` actually is
+
+Before we go on, some scaffolding — and an explanation of something that has
+been invisible since Chapter 1.
+
+`==` is **not built into the language**. It is notation for a type class
+method, exactly the way `+` is notation for `Add.add`:
+
+    class BEq (α : Type) where
+      beq : α → α → Bool
+
+`BEq` is short for "Boolean equality". `a == b` means `BEq.beq a b`. Every
+`==` you have written so far — `n % 2 == 0`, `compass north == "N"` — went
+through this class. `Nat`, `String`, `List` and friends all ship with
+instances, so you never noticed. Take the instance away and `==` vanishes:
+
+    structure P where x : Nat
+    #eval P.mk 1 == P.mk 1
+    -- failed to synthesize instance of type class  BEq P
+
+(This is also what `deriving BEq` did for `Money` in Chapter 4: it asked
+Lean to write the instance for you, comparing field by field.)
+
+Now the scaffolding. Exercise 5.7 asks you to compare two `Except` values
+with `#guard`, and core Lean provides no `BEq` for `Except`. So without the
+instance below, every guard in that exercise would fail to compile for a
+reason having nothing to do with monads. We add it ourselves.
+
+Read `[BEq ε] [BEq α]` as: *if* error values can be compared and *if*
+success values can be compared, *then* `Except`s can be. A conditional
+instance — the same shape as `Describable (List α)` in exercise 4.6. Two
+`ok`s match when their payloads do, two `error`s likewise, and an `ok` is
+never equal to an `error`.
+
+Note that nothing in the standard library has to know or be recompiled.
 -/
 instance [BEq ε] [BEq α] : BEq (Except ε α) where
   beq
@@ -72,16 +110,30 @@ instance [BEq ε] [BEq α] : BEq (Except ε α) where
     | .error a, .error b => a == b
     | _, _ => false
 
+/-- *Exact* integer division: refuse anything that would round.
+Both failure modes are real, and one of them carries the offending
+numbers along so the caller can report them. -/
 def checkedDiv (a b : Int) : Except DivError Int :=
   if b == 0 then .error .divByZero
-  else if a < 0 then .error (.negativeInput a)
+  else if a % b != 0 then .error (.notDivisible a b)
   else .ok (a / b)
 
 #eval checkedDiv 10 2
 #eval checkedDiv 10 0
-#eval checkedDiv (-4) 2
+#eval checkedDiv 10 3      -- would be 3.33...; refused, and says which numbers
 
-/-- Identical `do` syntax, different monad. -/
+/-- Now compare this with `calcNice` above. The two `do` blocks have the
+same shape — a run of `let x ← ...` lines and a `return` — but the `←`
+does something different in each:
+
+  * in `calcNice`, over `Option`: unwrap a `some`, and abandon the block
+    on `none`
+  * here, over `Except`: unwrap an `.ok`, and abandon the block on
+    `.error e` — carrying `e` out as the result
+
+One notation, two behaviours. You never wrote the "if it failed, stop and
+pass the failure along" logic in either case; the *type* supplied it. That
+is the whole trick, and the machinery behind it is section 6. -/
 def twoDivs (a b c : Int) : Except DivError Int := do
   let x ← checkedDiv a b
   let y ← checkedDiv x c
@@ -89,6 +141,7 @@ def twoDivs (a b c : Int) : Except DivError Int := do
 
 #eval twoDivs 100 5 2
 #eval twoDivs 100 0 2
+#eval twoDivs 100 5 3      -- fails at the *second* step, and says so
 
 /-! ## 4. `IO` — actually doing something -/
 
@@ -156,9 +209,20 @@ answer to "what does 'then' mean here?"
 ## Exercises
 -/
 
-/-- **5.1** — Look up a key in an association list. -/
+/-- **5.1** — Look up a key in a list of key–value pairs.
+
+Such a list — `[("ada", 36), ("alan", 41)]` — is the simplest dictionary
+there is; the traditional name for it is an *association list*. Walk it and
+return the first value whose key matches, or `none` if none does.
+
+Recall from Chapter 4 that you can destructure a pair in a pattern, so the
+cons case can name both halves at once:
+
+    | (k, v) :: rest => ...
+-/
 def lookup (key : String) : List (String × Nat) → Option Nat
-  | _ => sorry
+  | [] => none
+  | (k, v) :: rest => if k == key then some v else lookup key rest
 
 #guard lookup "b" [("a", 1), ("b", 2)] == some 2
 #guard lookup "z" [("a", 1), ("b", 2)] == none
@@ -169,7 +233,9 @@ def ages : List (String × Nat) := [("ada", 36), ("alan", 41)]
 def cities : List (String × Nat) := [("ada", 44), ("grace", 55)]
 
 def profile (name : String) : Option String := do
-  sorry
+  let a ← lookup name ages
+  let c ← lookup name cities
+  return s!"{name}: {a} / {c}"
 
 #guard profile "ada" == some "ada: 36 / 44"
 #guard profile "alan" == none
@@ -177,7 +243,8 @@ def profile (name : String) : Option String := do
 
 /-- **5.3** — The first element of a list, or `none`. Then **5.4** uses it. -/
 def head? : List α → Option α
-  | _ => sorry
+  | [] => none
+  | a :: _ => some a
 
 #guard head? [1, 2, 3] == some 1
 #guard head? ([] : List Nat) == none
@@ -185,7 +252,9 @@ def head? : List α → Option α
 /-- **5.4** — The *second* element of a list, using `do` and `head?` twice.
 Hint: you'll want the tail. Match it out, or use `List.tail`. -/
 def second? (xs : List α) : Option α := do
-  sorry
+  let t ← xs.tail?
+  let s ← head? t
+  return s
 
 #guard second? [1, 2, 3] == some 2
 #guard second? [1] == none
@@ -195,7 +264,11 @@ def second? (xs : List α) : Option α := do
 `none` if *any* element is `none`, otherwise all the values.
 This is a genuinely useful function (the library calls it `sequence`). -/
 def allSome : List (Option α) → Option (List α)
-  | _ => sorry
+  | [] => some []
+  | h :: t => do
+      let v ← h              -- the value in this element, or bail out
+      let rest ← allSome t   -- the list for everything after it, or bail out
+      return v :: rest       -- combine v and rest
 
 #guard allSome [some 1, some 2, some 3] == some [1, 2, 3]
 #guard allSome [some 1, none, some 3] == (none : Option (List Nat))
@@ -204,7 +277,8 @@ def allSome : List (Option α) → Option (List α)
 /-- **5.6** — A safe square root over `Except`. Reject negatives with a
 message; otherwise return the `Float.sqrt`. -/
 def safeSqrt (x : Float) : Except String Float :=
-  sorry
+  if x < 0 then Except.error "negative input"
+  else Except.ok (Float.sqrt x)
 
 #guard safeSqrt 9.0 == Except.ok 3.0
 #guard safeSqrt (-1.0) == Except.error "negative input"
@@ -218,7 +292,16 @@ inductive Expr where
   deriving Repr
 
 def Expr.eval : Expr → Except String Int
-  | _ => sorry
+  | lit n => Except.ok n
+  | add a b => do
+    let x ← a.eval
+    let y ← b.eval
+    return x + y
+  | div a b => do
+      let x ← a.eval
+      let y ← b.eval
+      if y == 0 then Except.error "divide by zero"
+      else return x / y
 
 #guard Expr.eval (.add (.lit 1) (.lit 2)) == Except.ok 3
 #guard Expr.eval (.div (.lit 10) (.lit 2)) == Except.ok 5
@@ -228,7 +311,11 @@ def Expr.eval : Expr → Except String Int
 /-- **5.8** — Sum the *even* numbers from 0 to n, imperatively, with
 `Id.run do`, `let mut`, and a `for` loop. -/
 def sumEvensTo (n : Nat) : Nat := Id.run do
-  sorry
+  let mut total := 0
+  for i in List.range (n + 1) do
+    if i % 2 == 0 then
+      total := total + i
+  return total
 
 #guard sumEvensTo 10 == 30
 #guard sumEvensTo 0 == 0
