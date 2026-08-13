@@ -58,17 +58,34 @@ type `2 + 2 = 4`. Nothing else happened. No solver, no search.
 #print two_plus_two
 
 /-
-`theorem` and `def` are the same command. Really.
-(The `set_option` just silences a style linter that would otherwise nag you
-to write `theorem` here — which rather proves the point.)
+`def` works on a proposition too. Proving and defining really are the same
+operation — both check that a term has a stated type.
+(The `set_option` silences a style linter that would otherwise nag you to
+write `theorem` here.)
 -/
 set_option linter.all false in
 def two_plus_two' : 2 + 2 = 4 := rfl
 
 /-
-The only difference: `theorem` marks the result irrelevant for compilation
-(proofs get erased), and Lean won't unfold it during evaluation. Same
-underlying mechanism.
+They are not fully interchangeable, though: `def` is the general command,
+and `theorem` is `def` restricted to propositions. Try it —
+
+    theorem five : Nat := 5
+    -- error: type of theorem `five` is not a proposition
+
+Why the distinction exists: **proof irrelevance**. Any two proofs of the
+same proposition are *definitionally* equal, not merely both valid —
+
+    theorem p2 : 2 + 2 = 4 := rfl
+    theorem p3 : 2 + 2 = 4 := by decide   -- a different proof term
+    example : p2 = p3 := rfl              -- ...yet accepted
+
+Lean does not look inside a proof. Only its existence carries information.
+That is emphatically *not* true of data: `4` and `2 + 2` are equal because
+they compute to the same value, not because Lean stopped caring.
+
+So `theorem` tells Lean "this is a certificate, not a computation", which
+lets it erase the body from compiled code and never unfold it.
 -/
 
 /-! ## 3. Implication is just a function -/
@@ -190,7 +207,58 @@ programs.
 
 Your feedback signal here is the yellow **"declaration uses `sorry`"**
 warning. When it disappears, you've proven it.
+
+### The one technique that makes this bearable
+
+Term mode makes you track two things in your head: what you are holding,
+and what you still owe. You do not have to. Write `_` wherever you are
+stuck, and Lean prints both:
+
+    theorem contrapositive : (P → Q) → (¬Q → ¬P) :=
+      fun f => fun g => fun h => _
+
+    don't know how to synthesize placeholder
+    context:
+    P Q : Prop
+    f : P → Q
+    g : ¬Q
+    h : P
+    ⊢ False
+
+Everything above the `⊢` is yours; the line below it is the debt. In VS Code
+the `_` gets a red squiggle and the same block appears in the InfoView.
+
+Use it after *every* step. Add a `fun`, look at the new goal, decide the
+next move. You can nest them too — writing `g _` will tell you exactly what
+`g` wants as its argument. This is the term-mode equivalent of watching the
+goal state in Chapter 7, and it turns most of these exercises from puzzles
+into bookkeeping.
 -/
+
+/-! ### Warm-ups
+
+Three rungs before the real exercises. Each needs exactly one move, and
+between them they cover everything the rest of the chapter is built from:
+taking a structure apart, putting one together, and applying a function. -/
+
+/-- **6.0a** — Take a pair apart. One `fun`, then reach into `h`.
+See `and_comm'` above for the accessor. -/
+theorem warmA : P ∧ Q → P :=
+  sorry
+
+/-- **6.0b** — Put a pair together. Two `fun`s, then `⟨_, _⟩`. -/
+theorem warmB : P → Q → P ∧ Q :=
+  sorry
+
+/-- **6.0c** — Apply a proof to a proof. You will have `f : P → Q` and
+`hp : P`, and you owe a `Q`. This is function application, nothing more. -/
+theorem warmC : (P → Q) → P → Q :=
+  sorry
+
+/-! ### Exercises proper
+
+`6.1` is exactly `6.0b` and `6.0c` combined: introduce three things, build
+a pair out of two of them, apply the third to it. -/
 
 /-- **6.1** — Currying, as a theorem of logic. -/
 theorem curry : (P ∧ Q → R) → (P → Q → R) :=
@@ -230,8 +298,49 @@ theorem explosion : P ∧ ¬P → Q :=
 theorem exists_cube : ∃ n : Nat, n * n * n = 27 :=
   sorry
 
-/-- **6.10** — Push a function under an existential. You'll need to
-destructure the incoming pair — `fun ⟨w, hw⟩ => ...` works. -/
+/-! ### Three rungs up to 6.10
+
+`6.10` is the hardest exercise in the chapter — it is the only one that
+introduces new *ideas* rather than recombining old ones. Three of them, at
+once: predicates that depend on a value, applying a `∀`, and choosing a
+witness. These rungs isolate them one at a time. -/
+
+/-- **6.9a** — Applying a `∀`.
+
+`h : ∀ n, p n → q n` is a **function that takes a number**. Feed it `5` and
+you get back an ordinary implication `p 5 → q 5`; feed *that* the proof you
+were given, and you have your answer. Two applications in a row, like
+`add 3 10` — except the first argument is a number and the second is a proof.
+
+No `fun` needed here at all: everything is already in scope. -/
+theorem forall_apply (p q : Nat → Prop) (h : ∀ n, p n → q n) (h5 : p 5) : q 5 :=
+  sorry
+
+/-- **6.9b** — Taking an `∃` apart, and putting one back.
+
+You can destructure directly in the binder — `fun ⟨w, hw⟩ => ...` — which
+gives you `w : Nat` (the number someone chose) and `hw` (their proof about
+it). Then build a new existential with the *same* witness.
+
+No `∀` involved. Just: unpack, discard half of what you found, repack. -/
+theorem exists_weaken (p q : Nat → Prop) : (∃ n, p n ∧ q n) → (∃ n, p n) :=
+  sorry
+
+/-- **6.9c** — Both moves together, with a concrete function.
+
+Now the witness has to *change*: you receive a number that satisfies `p`,
+and must produce one that satisfies `p` after doubling. `h` is the only
+thing that can justify the new one — which is what forces your choice of
+witness. Look at what `h` concludes, and put that in the first slot. -/
+theorem exists_double (p q : Nat → Prop) (h : ∀ n, p n → q (n + n)) :
+    (∃ n, p n) → (∃ m, q m) :=
+  sorry
+
+/-- **6.10** — Exactly `6.9c`, with the doubling replaced by an arbitrary
+`f`, and a second predicate. If `6.9c` is solved, this is the same term with
+`w + w` replaced by `f w`.
+
+Destructure the incoming pair in the binder: `fun ⟨w, hw⟩ => ...` -/
 theorem exists_map (f : Nat → Nat) (p q : Nat → Prop)
     (h : ∀ n, p n → q (f n)) : (∃ n, p n) → (∃ m, q m) :=
   sorry

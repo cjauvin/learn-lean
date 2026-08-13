@@ -61,6 +61,14 @@ structure Pair (α β : Type) where
 #eval (1, "one")
 #eval (1, "one").fst
 
+/-- You can also take a pair apart in a *pattern*, naming both halves at
+once. This works anywhere a pattern does — including nested inside a list
+pattern, which you'll want in Chapter 5. -/
+def describePair : Nat × String → String
+  | (n, s) => s!"{n} is called {s}"
+
+#eval describePair (1, "one")
+
 /-! ## 4. Type classes — the real subject
 
 A type class is a *promise* that a type supports some operations. -/
@@ -202,7 +210,15 @@ instance : Ord Money where
 
 /-- **4.6** — A polymorphic `Describable` instance: *any* list of describable
 things is itself describable. Produce a comma-joined description.
-Hint: `String.intercalate ", " listOfStrings`, and `xs.map f`. -/
+
+Two steps. You start with `xs : List α` and need a single `String`:
+  * `xs.map f` turns a `List α` into a `List β`, for any `f : α → β`.
+    Pick the `f` that turns one describable thing into its description.
+  * `String.intercalate : String → List String → String` joins them.
+    `String.intercalate ", " ["a", "b"]` is `"a, b"`.
+
+Note the instance field takes the list as an argument, so you'll write
+`describe xs := ...`, not `describe := ...`. -/
 instance [Describable α] : Describable (List α) where
   describe := sorry
 

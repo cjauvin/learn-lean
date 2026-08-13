@@ -122,8 +122,7 @@ That's the whole point.
 /-- **3.1** — Reverse a list. The obvious solution is quadratic; that's fine
 for now. Hint: `xs ++ ys` appends. -/
 def reverse : List α → List α
-  | [] => []
-  | h :: t => reverse t ++ [h]
+  | _ => sorry
 
 #guard reverse [1, 2, 3] == [3, 2, 1]
 #guard reverse ([] : List Nat) == []
@@ -131,8 +130,7 @@ def reverse : List α → List α
 
 /-- **3.2** — Keep only the elements satisfying `p`. -/
 def filter (p : α → Bool) : List α → List α
-  | [] => []
-  | h :: t => if p h then h :: filter p t else filter p t
+  | _ => sorry
 
 #guard filter (· % 2 == 0) [1, 2, 3, 4, 5, 6] == [2, 4, 6]
 #guard filter (fun _ => false) [1, 2, 3] == []
@@ -140,11 +138,7 @@ def filter (p : α → Bool) : List α → List α
 /-- **3.3** — The largest element, or `none` for an empty list.
 `Option α` is either `none` or `some x` — Lean's null-safety. -/
 def maximum? : List Nat → Option Nat
-  | [] => none
-  | h :: t =>
-    match maximum? t with
-      | none => h
-      | some m => if h > m then h else m
+  | _ => sorry
 
 #guard maximum? [3, 1, 4, 1, 5] == some 5
 #guard maximum? [] == none
@@ -157,6 +151,7 @@ def zip : List α → List β → List (α × β)
   | _, _ => sorry
 
 #guard zip [1, 2, 3] ["a", "b"] == [(1, "a"), (2, "b")]
+#guard zip [1, 2] ["a", "b", "c"] == [(1, "a"), (2, "b")]
 #guard zip ([] : List Nat) ["x"] == []
 
 /-- **3.5** — `take n xs` returns the first `n` elements.

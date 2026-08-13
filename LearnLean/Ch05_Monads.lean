@@ -7,6 +7,12 @@ you write a program that can fail, or read a file, or count things?
 You *return* the effect instead of performing it. `Option` says "might be
 missing". `Except` says "might fail, with a reason". `IO` says "talks to the
 world". And they all share one interface, which is where `do` comes in.
+
+A word you will see in this chapter: **monad**. Don't worry about it yet.
+Section 6 gives the actual definition, and it turns out to be two functions
+and nothing else. Until then, read "monad" as a label for *the thing that
+decides what `←` means for a given type*. That is genuinely all you need
+in sections 1 to 5.
 -/
 
 namespace Ch05
@@ -58,13 +64,45 @@ The plain `let x := e` (no arrow) is still ordinary binding, no effect.
 
 inductive DivError where
   | divByZero
-  | negativeInput (n : Int)
+  | notDivisible (a b : Int)
   deriving Repr
 
 /-
-Aside, and a nice callback to Chapter 4: core Lean gives `Except` no `BEq`
-instance, so `#guard` on an `Except` won't compile. We just... add one.
-Nothing in the standard library needs to know or be recompiled.
+### A detour: what `==` actually is
+
+Before we go on, some scaffolding — and an explanation of something that has
+been invisible since Chapter 1.
+
+`==` is **not built into the language**. It is notation for a type class
+method, exactly the way `+` is notation for `Add.add`:
+
+    class BEq (α : Type) where
+      beq : α → α → Bool
+
+`BEq` is short for "Boolean equality". `a == b` means `BEq.beq a b`. Every
+`==` you have written so far — `n % 2 == 0`, `compass north == "N"` — went
+through this class. `Nat`, `String`, `List` and friends all ship with
+instances, so you never noticed. Take the instance away and `==` vanishes:
+
+    structure P where x : Nat
+    #eval P.mk 1 == P.mk 1
+    -- failed to synthesize instance of type class  BEq P
+
+(This is also what `deriving BEq` did for `Money` in Chapter 4: it asked
+Lean to write the instance for you, comparing field by field.)
+
+Now the scaffolding. Exercise 5.7 asks you to compare two `Except` values
+with `#guard`, and core Lean provides no `BEq` for `Except`. So without the
+instance below, every guard in that exercise would fail to compile for a
+reason having nothing to do with monads. We add it ourselves.
+
+Read `[BEq ε] [BEq α]` as: *if* error values can be compared and *if*
+success values can be compared, *then* `Except`s can be. A conditional
+instance — the same shape as `Describable (List α)` in exercise 4.6. Two
+`ok`s match when their payloads do, two `error`s likewise, and an `ok` is
+never equal to an `error`.
+
+Note that nothing in the standard library has to know or be recompiled.
 -/
 instance [BEq ε] [BEq α] : BEq (Except ε α) where
   beq
@@ -72,16 +110,30 @@ instance [BEq ε] [BEq α] : BEq (Except ε α) where
     | .error a, .error b => a == b
     | _, _ => false
 
+/-- *Exact* integer division: refuse anything that would round.
+Both failure modes are real, and one of them carries the offending
+numbers along so the caller can report them. -/
 def checkedDiv (a b : Int) : Except DivError Int :=
   if b == 0 then .error .divByZero
-  else if a < 0 then .error (.negativeInput a)
+  else if a % b != 0 then .error (.notDivisible a b)
   else .ok (a / b)
 
 #eval checkedDiv 10 2
 #eval checkedDiv 10 0
-#eval checkedDiv (-4) 2
+#eval checkedDiv 10 3      -- would be 3.33...; refused, and says which numbers
 
-/-- Identical `do` syntax, different monad. -/
+/-- Now compare this with `calcNice` above. The two `do` blocks have the
+same shape — a run of `let x ← ...` lines and a `return` — but the `←`
+does something different in each:
+
+  * in `calcNice`, over `Option`: unwrap a `some`, and abandon the block
+    on `none`
+  * here, over `Except`: unwrap an `.ok`, and abandon the block on
+    `.error e` — carrying `e` out as the result
+
+One notation, two behaviours. You never wrote the "if it failed, stop and
+pass the failure along" logic in either case; the *type* supplied it. That
+is the whole trick, and the machinery behind it is section 6. -/
 def twoDivs (a b c : Int) : Except DivError Int := do
   let x ← checkedDiv a b
   let y ← checkedDiv x c
@@ -89,6 +141,7 @@ def twoDivs (a b c : Int) : Except DivError Int := do
 
 #eval twoDivs 100 5 2
 #eval twoDivs 100 0 2
+#eval twoDivs 100 5 3      -- fails at the *second* step, and says so
 
 /-! ## 4. `IO` — actually doing something -/
 
@@ -156,7 +209,17 @@ answer to "what does 'then' mean here?"
 ## Exercises
 -/
 
-/-- **5.1** — Look up a key in an association list. -/
+/-- **5.1** — Look up a key in a list of key–value pairs.
+
+Such a list — `[("ada", 36), ("alan", 41)]` — is the simplest dictionary
+there is; the traditional name for it is an *association list*. Walk it and
+return the first value whose key matches, or `none` if none does.
+
+Recall from Chapter 4 that you can destructure a pair in a pattern, so the
+cons case can name both halves at once:
+
+    | (k, v) :: rest => ...
+-/
 def lookup (key : String) : List (String × Nat) → Option Nat
   | _ => sorry
 

@@ -155,10 +155,7 @@ drop the type name and write just `.constructor`. You'll see this everywhere.
 
 /-- **2.1** — Turn a `Direction` into a compass string: `"N"`, `"S"`, `"E"`, `"W"`. -/
 def compass : Direction → String
-  | north => "N"
-  | south => "S"
-  | east => "E"
-  | west => "W"
+  | _ => sorry
 
 #guard compass north == "N"
 #guard compass south == "S"
@@ -167,10 +164,7 @@ def compass : Direction → String
 
 /-- **2.2** — Rotate a direction 90° clockwise (north ↦ east ↦ south ↦ west ↦ north). -/
 def rotateCW : Direction → Direction
-  | north => east
-  | south => west
-  | east => south
-  | west => north
+  | _ => sorry
 
 #guard rotateCW north == east
 #guard rotateCW east == south
@@ -184,8 +178,7 @@ There are two such answers — one matches on the first argument, one on the
 second. They compute the same results but are *not* interchangeable; see
 the note below once you've found one. -/
 def MyBool.or : MyBool → MyBool → MyBool
-  | b, ff => b
-  | _, tt => tt
+  | _, _ => sorry
 
 #guard MyBool.or MyBool.tt MyBool.ff == MyBool.tt
 #guard MyBool.or MyBool.ff MyBool.ff == MyBool.ff
@@ -213,8 +206,7 @@ proof. It comes back in Chapter 7, where `n + 0 = n` is true by `rfl` and
 /-- **2.4** — Convert a `Nat` into a `MyNat`. This is the inverse of `toNat`.
 Hint: recurse on the `Nat`. The patterns you want are `0` and `n + 1`. -/
 def ofNat : Nat → MyNat
-  | 0 => zero
-  | n + 1 => succ (ofNat n)
+  | _ => sorry
 
 #guard toNat (ofNat 0) == 0
 #guard toNat (ofNat 5) == 5
@@ -223,8 +215,7 @@ def ofNat : Nat → MyNat
 recursion, and the two constructors. No cheating via `Nat`!
 Hint: `m * 0 = 0` and `m * (n+1) = m * n + m`. -/
 def MyNat.mul : MyNat → MyNat → MyNat
-  | _, zero => zero
-  | m, succ n => MyNat.add (MyNat.mul m n) m
+  | _, _ => sorry
 
 #guard toNat (MyNat.mul (ofNat 3) (ofNat 4)) == 12
 #guard toNat (MyNat.mul (ofNat 0) (ofNat 9)) == 0
@@ -233,9 +224,7 @@ def MyNat.mul : MyNat → MyNat → MyNat
 /-- **2.6** — The perimeter of a `Shape`. Use `2.0 * 3.14159 * r` for a circle,
 and for the triangle just pretend it's equilateral: `3.0 * base`. -/
 def perimeter : Shape → Float
-  | .circle r => 2.0 * 3.14159 * r
-  | .rect w h => 2.0 * w + 2.0 * h
-  | .triangle b _ => 3.0 * b
+  | _ => sorry
 
 #guard perimeter (.rect 3.0 4.0) == 14.0
 #guard perimeter (.triangle 5.0 2.0) == 15.0
@@ -248,49 +237,24 @@ inductive Expr where
   | lit (n : Int)
   | neg (e : Expr)
   | add (a b : Expr)
-  | sub (a b : Expr)
   | mul (a b : Expr)
   deriving Repr
 
 def Expr.eval : Expr → Int
-  | .lit n => n
-  | .neg e => -e.eval
-  | .add a b => a.eval + b.eval
-  | .sub a b => a.eval - b.eval
-  | .mul a b => a.eval * b.eval
+  | _ => sorry
 
 -- (2 + 3) * 4  =  20
 #guard Expr.eval (.mul (.add (.lit 2) (.lit 3)) (.lit 4)) == 20
 #guard Expr.eval (.neg (.lit 7)) == -7
 #guard Expr.eval (.add (.neg (.lit 5)) (.lit 5)) == 0
-#guard Expr.eval (.sub (.lit 5) (.lit 7)) == -2
 
 /-- **2.8** — Count how many `lit` nodes an expression contains. -/
 def Expr.countLits : Expr → Nat
-  | .lit _ => 1
-  | .neg e => e.countLits
-  | .add a b => a.countLits + b.countLits
-  | .sub a b => a.countLits + b.countLits
-  | .mul a b => a.countLits + b.countLits
+  | _ => sorry
 
 #guard Expr.countLits (.lit 1) == 1
 #guard Expr.countLits (.mul (.add (.lit 2) (.lit 3)) (.lit 4)) == 3
 #guard Expr.countLits (.neg (.neg (.lit 0))) == 1
-
-def Expr.pretty : Expr →  String
-  | .lit n => toString n
-  | .neg e => "-" ++ pretty e
-  | .add a b => "(" ++ a.pretty ++ " + " ++ b.pretty ++ ")"
-  | .sub a b => "(" ++ a.pretty ++ " - " ++ b.pretty ++ ")"
-  | .mul a b => "(" ++ a.pretty ++ " * " ++ b.pretty ++ ")"
-
-#guard Expr.pretty (.lit 1) == "1"
-#guard Expr.pretty (.neg (.lit 2)) == "-2"
-
-#guard Expr.pretty (.mul (.add (.lit 2) (.lit 3)) (.lit 4)) == "((2 + 3) * 4)"
-#guard Expr.pretty (.neg (.lit 7)) == "-7"
-#guard Expr.pretty (.add (.neg (.lit 5)) (.lit 5)) == "(-5 + 5)"
-#guard Expr.pretty (.sub (.lit 5) (.lit 7)) == "(5 - 7)"
 
 /-! ## Playground
 

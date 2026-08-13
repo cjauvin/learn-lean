@@ -108,14 +108,14 @@ red light telling you there's work to do.
 
 /-- **1.1** — Return `n` doubled. -/
 def double (n : Nat) : Nat :=
-  n * 2
+  sorry
 
 #guard double 0 == 0
 #guard double 21 == 42
 
 /-- **1.2** — The maximum of three numbers. -/
 def max3 (a b c : Nat) : Nat :=
-  [a, b, c].max?.getD 0
+  sorry
 
 #guard max3 1 2 3 == 3
 #guard max3 9 2 3 == 9
@@ -124,7 +124,7 @@ def max3 (a b c : Nat) : Nat :=
 
 /-- **1.3** — Is `n` even? Hint: `n % 2` gives the remainder. -/
 def isEven (n : Nat) : Bool :=
-  n % 2 == 0
+  sorry
 
 #guard isEven 0 == true
 #guard isEven 7 == false
@@ -132,7 +132,7 @@ def isEven (n : Nat) : Bool :=
 
 /-- **1.4** — Greet someone by name: `greet "Ada"` should give `"Hello, Ada!"` -/
 def greet (name : String) : String :=
-  "Hello, " ++ name ++ "!"
+  sorry
 
 #guard greet "Ada" == "Hello, Ada!"
 #guard greet "Lean" == "Hello, Lean!"
@@ -142,10 +142,7 @@ Return `"Fizz"` for multiples of 3, `"Buzz"` for multiples of 5,
 `"FizzBuzz"` for multiples of both, and the number as a string otherwise.
 Hint: `toString n` converts a `Nat` to a `String`. -/
 def fizzbuzz (n : Nat) : String :=
-  if n % 3 == 0 && n % 5 == 0 then "FizzBuzz"
-  else if n % 3 == 0 then "Fizz"
-  else if n % 5 == 0then "Buzz"
-  else toString n
+  sorry
 
 #guard fizzbuzz 1 == "1"
 #guard fizzbuzz 3 == "Fizz"
@@ -157,7 +154,7 @@ def fizzbuzz (n : Nat) : String :=
 `applyTwice f x` should apply `f` to `x`, then apply `f` to the result.
 Notice the type: `f` is itself an argument. Functions are ordinary values. -/
 def applyTwice (f : Nat → Nat) (x : Nat) : Nat :=
-  f (f x)
+  sorry
 
 #guard applyTwice (· + 3) 10 == 16
 #guard applyTwice (· * 2) 5 == 20

@@ -23,7 +23,7 @@ printf "\n%s%-28s %-14s %s%s\n" "$BOLD" "CHAPTER" "SOLVED" "" "$RESET"
 for f in LearnLean/Ch*.lean; do
   base=$(basename "$f" .lean)
   # Exercises are marked "**N.M**" in their doc comments.
-  n_ex=$(grep -c '\*\*[0-9]\+\.[0-9]\+\*\*' "$f")
+  n_ex=$(grep -c '\*\*[0-9]\+\.[0-9]\+[a-z]\?\*\*' "$f")
   n_open=$(echo "$BUILD" | grep -c "$base.lean:.*declaration uses .sorry")
   n_done=$(( n_ex - n_open ))
   (( n_done < 0 )) && n_done=0
